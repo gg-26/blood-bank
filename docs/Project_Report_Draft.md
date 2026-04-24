@@ -616,3 +616,603 @@ Include supplementary outputs:
 - [ ] Appendix includes code and additional outputs.
 - [ ] Consistent citation style used.
 - [ ] Final page count verified between 60 and 80 pages.
+
+---
+
+# IN-DEPTH EXPANDED REPORT CONTENT (FOR 60-80 PAGE FINALIZATION)
+
+> This section is intentionally detailed so the document can be expanded to a full academic submission length after formatting in DOCX/PDF.
+
+## CHAPTER 1 EXPANSION: INTRODUCTION AND MOTIVATION
+
+### 1.6 Domain Overview: Blood Banking in Healthcare Delivery
+
+Blood banking is not a single operational event; it is a continuous chain of dependent activities that starts with donor awareness and ends with transfusion support. Each stage contributes to quality and safety:
+
+1. **Donor acquisition and retention** through camps and community outreach.
+2. **Eligibility screening** for donor safety and blood quality.
+3. **Collection and labeling** with strict traceability.
+4. **Testing and processing** into components where applicable.
+5. **Storage and inventory management** under controlled conditions.
+6. **Request validation and allocation** according to compatibility and urgency.
+7. **Issuance and documentation** with legal and medical accountability.
+
+Failure at any stage affects service reliability. The proposed software system reduces failure probability by ensuring standardized digital records, rule-driven validation, and process visibility.
+
+### 1.7 Existing Practice and Key Inefficiencies
+
+Field observations and typical process audits suggest recurring issues:
+
+- Manual donor ledgers cause data duplication and version conflict.
+- Blood-unit tracking may lack end-to-end status synchronization.
+- Request approval decisions are often person-dependent rather than policy-driven.
+- Cross-department communication is delayed due to disconnected channels.
+- Compliance reporting consumes excessive manual effort.
+
+These inefficiencies become severe during emergency peaks, disasters, or disease outbreaks where rapid mobilization is required.
+
+### 1.8 Why Information Systems Matter in Critical Care Support
+
+A blood bank is an information-sensitive environment. Decisions are made on dynamic data: available units by group, expiry windows, pending requests, and donor availability. A digital platform enables:
+
+- **Near real-time data retrieval**
+- **Data quality controls at entry**
+- **Policy-aware allocation**
+- **Operational analytics for planning**
+
+Thus, system quality directly influences clinical support readiness even though the platform itself is administrative and operational.
+
+### 1.9 Societal Relevance and Public Health Impact
+
+In many regions, blood shortages and delayed matching contribute to avoidable risk in maternal care, trauma care, oncology, and pediatric treatment. A structured blood-bank platform can improve:
+
+- Transparency between supply and demand
+- Coordination between donors and blood centers
+- Preparedness for high-demand events
+- Accountability to regulatory and quality standards
+
+The project is therefore technically relevant and socially meaningful.
+
+### 1.10 Chapter Summary
+
+Chapter 1 establishes the need, context, and motivation for the Blood Bank Management System. The chapter frames operational pain points and justifies a software-driven intervention for reliability, transparency, and scalability.
+
+---
+
+## CHAPTER 2 EXPANSION: OBJECTIVES / PROBLEM STATEMENT
+
+### 2.6 Root-Cause Analysis of Current Problems
+
+The observed issues are not isolated defects; they emerge from structural causes:
+
+- **Data siloing:** donor, inventory, and request data are maintained in separate records.
+- **Weak process controls:** no automated guardrails for status transitions.
+- **Human dependency:** approvals and allocations rely on subjective judgment.
+- **Reporting lag:** decisions are made on stale information due to delayed consolidation.
+
+Addressing these root causes requires architecture-level integration, not only UI-level digitization.
+
+### 2.7 Objective Hierarchy
+
+Objectives can be grouped into strategic, tactical, and operational tiers.
+
+#### Strategic Objectives
+
+- Improve institutional readiness for emergency transfusion demand.
+- Standardize process governance and digital auditability.
+- Enable future analytics and interoperability expansion.
+
+#### Tactical Objectives
+
+- Build a common data model across modules.
+- Enforce policy-based workflow gates.
+- Provide dashboards for role-specific decision support.
+
+#### Operational Objectives
+
+- Reduce average request-processing time.
+- Minimize expired stock wastage.
+- Improve donor return engagement through complete history records.
+
+### 2.8 Measurable Success Indicators
+
+For academic evaluation and deployment readiness, the following indicators are proposed:
+
+- Percentage reduction in request turnaround time.
+- Percentage reduction in manual data entry errors.
+- Average time to locate compatible units.
+- Stock expiry percentage before and after system usage.
+- Report generation time for monthly compliance documents.
+
+### 2.9 Assumptions and Boundary Conditions
+
+- Staff have basic digital literacy and can adopt web workflows.
+- Internet/network connectivity is available in operational environments.
+- Clinical testing data is entered accurately by authorized personnel.
+- Regulatory requirements are interpreted and mapped correctly to fields and logs.
+
+These assumptions should be explicitly stated during viva/presentation to avoid scope ambiguity.
+
+### 2.10 Chapter Summary
+
+Chapter 2 clarifies the problem through measurable and hierarchical objectives, linking expected outcomes to operational metrics and boundary assumptions.
+
+---
+
+## CHAPTER 3 EXPANSION: REQUIREMENTS ANALYSIS (SOFTWARE/HARDWARE + SRS)
+
+### 3.9 Detailed Stakeholder Requirement Matrix
+
+| Stakeholder | Core Needs | Pain Points | System Response |
+|---|---|---|---|
+| Admin | User governance, policy control, reports | Fragmented oversight | Unified dashboard + audit reports |
+| Staff | Fast donor/inventory operations | Repetitive manual updates | Structured forms + validation |
+| Donor | Clear eligibility history, transparency | Uncertain status | Profile history + communication readiness |
+| Hospital/Requester | Timely request status and allocation | Delayed updates | Request tracking + approval workflow |
+| Maintainer | Stable architecture and logs | Hard-to-trace incidents | Modular services + trace logs |
+
+### 3.10 Extended Functional Requirements
+
+#### FR-17 to FR-24 (Validation and Data Quality)
+
+- FR-17: System shall validate donor age and minimum interval between donations.
+- FR-18: System shall reject impossible blood group combinations during request entry.
+- FR-19: System shall maintain immutable transaction IDs for issue events.
+- FR-20: System shall prevent issuance of expired or quarantined units.
+- FR-21: System shall support filtered search across donors and requests.
+- FR-22: System shall support batch import with row-level validation summaries.
+- FR-23: System shall support soft archival for inactive donor records.
+- FR-24: System shall provide warning prompts on high-risk operations (delete/reverse).
+
+#### FR-25 to FR-30 (Operational Governance)
+
+- FR-25: System shall log all status transitions with actor and timestamp.
+- FR-26: System shall capture rejection reasons for request denial.
+- FR-27: System shall support configurable low-stock thresholds by blood group.
+- FR-28: System shall allow controlled role escalation by admin only.
+- FR-29: System shall provide downloadable reports in common formats.
+- FR-30: System shall support reconciliation between physical and digital stock.
+
+### 3.11 Extended Non-Functional Requirements
+
+#### Performance
+
+- API response for common CRUD operations should remain responsive under expected concurrent usage.
+- Dashboard queries should return within practical interactive limits via indexing and caching strategy.
+
+#### Reliability
+
+- Transaction rollback mechanisms must protect consistency when issue allocation fails mid-operation.
+- Backup and restore procedures must be defined and tested periodically.
+
+#### Security and Privacy
+
+- Sensitive fields should be protected in transport and storage as per institutional policy.
+- Role checks must be enforced at server layer, not only in UI.
+- Authentication artifacts (sessions/tokens) must support expiration and revocation.
+
+#### Maintainability
+
+- Services should follow cohesive module boundaries.
+- API contracts should be versioned where backward compatibility matters.
+- Logging should support traceability without exposing sensitive personal data.
+
+### 3.12 Use-Case Specifications (Narrative)
+
+#### UC-1 Register Donor
+
+- Actor: Staff
+- Precondition: Staff authenticated; donor consent available.
+- Main flow: Enter demographic and medical data -> validate -> save donor -> issue donor ID.
+- Alternate flow: Duplicate match detected -> prompt merge/review.
+- Postcondition: Donor profile available for donation workflow.
+
+#### UC-2 Process Blood Request
+
+- Actor: Hospital/Staff/Admin
+- Precondition: Requesting institution and recipient details available.
+- Main flow: Submit request -> system validates compatibility and stock -> queue by priority -> approve/reject -> allocate issue units.
+- Alternate flow: No stock available -> partial allocation or pending status with alert.
+- Postcondition: Issue transaction logged and inventory updated.
+
+### 3.13 Data Dictionary Snapshot
+
+| Entity | Key Attributes | Notes |
+|---|---|---|
+| Donor | donor_id, name, blood_group, eligibility_status | donor_id unique and immutable |
+| Donation | donation_id, donor_id, donation_date, volume | links donor to collection events |
+| BloodUnit | unit_id, group, component_type, expiry_date, status | lifecycle critical entity |
+| Request | request_id, requester_type, urgency, quantity, status | drives allocation pipeline |
+| Allocation | allocation_id, request_id, unit_id, issued_by | maintains traceability |
+
+### 3.14 Business Rules
+
+- BR-1: Donation interval rule must be enforced before accepting a new donation.
+- BR-2: Critical requests may preempt routine queue with documented reason.
+- BR-3: Expired units are non-allocatable and must appear in disposal reports.
+- BR-4: Allocation and issue operations are atomic and auditable.
+- BR-5: Only authorized roles can alter request approval states.
+
+### 3.15 Hardware Sizing Guidance
+
+[INSERT TABLE 3.1: Hardware requirements]
+
+Recommended narrative to include below Table 3.1:
+
+- Minimum and recommended server profiles
+- User concurrency assumptions
+- Storage growth forecast for one to three years
+- Backup retention strategy and restoration RPO/RTO targets
+
+### 3.16 Software Stack Justification
+
+[INSERT TABLE 3.2: Software requirements]
+
+The chosen software stack should be justified on:
+
+- Developer productivity and maintainability
+- Security support and ecosystem maturity
+- Deployment compatibility in academic/institutional setups
+- Community support and long-term viability
+
+### 3.17 Traceability Matrix (Sample)
+
+| Requirement | Module | Test Case | Status |
+|---|---|---|---|
+| FR-10 expiry alerts | Inventory | TC-INV-07 | Planned/Pass |
+| FR-12 compatibility match | Request | TC-REQ-04 | Planned/Pass |
+| NFR-security roles | Auth/API | TC-SEC-03 | Planned/Pass |
+
+### 3.18 Chapter Summary
+
+Chapter 3 presents complete requirement engineering artifacts from stakeholder matrix to traceability. It positions the project for disciplined design and verifiable implementation.
+
+---
+
+## CHAPTER 4 EXPANSION: METHODOLOGY / DESIGN
+
+### 4.9 System Context and Deployment Perspective
+
+The system should be understood across two dimensions:
+
+1. **Logical architecture** (modules and interactions)
+2. **Deployment architecture** (runtime services, database, reverse proxy, backups)
+
+This dual perspective helps convert software design into operational readiness.
+
+### 4.10 Layered Architecture Responsibilities
+
+#### Presentation Layer
+
+- Authenticated interfaces for admin/staff/requesters
+- Role-aware menu rendering
+- Form validation and user guidance
+
+#### Application Layer
+
+- Enforcement of business rules
+- Allocation orchestration and transaction boundaries
+- Notification and alert triggering
+
+#### Domain/Data Layer
+
+- Entity modeling and relational integrity
+- Query optimization and indexing
+- Audit persistence strategy
+
+#### Cross-Cutting Utility Layer
+
+- Authentication and authorization guards
+- Structured logging and error handling
+- Config and environment management
+
+[INSERT FIGURE 4.1: System architecture]
+
+### 4.11 Data Flow Expansion
+
+[INSERT FIGURE 4.2: Data flow diagram]
+
+Data flow segments:
+
+- **Inbound:** donor entries, request forms, inventory updates
+- **Processing:** validation, prioritization, matching, authorization
+- **Outbound:** dashboards, reports, issue receipts, audit logs
+
+Special focus should be placed on data validation at ingestion points to prevent downstream inconsistencies.
+
+### 4.12 Module Interaction Contracts
+
+[INSERT FIGURE 4.3: Module interaction diagram]
+
+Example interaction chain:
+
+Request Controller -> Request Service -> Inventory Service -> Allocation Service -> Audit Service -> Notification Service
+
+Each module should expose minimal contract surfaces to reduce coupling and improve maintainability.
+
+### 4.13 Database and Integrity Design
+
+Key design principles:
+
+- Surrogate keys for internal referential integrity.
+- Unique constraints for external identifiers.
+- Foreign keys for critical traceability paths.
+- Enumerated status domains for lifecycle state consistency.
+
+Recommended indexing:
+
+- BloodUnit(group, status, expiry_date)
+- Request(status, urgency, created_at)
+- Donation(donor_id, donation_date)
+
+### 4.14 Allocation and Prioritization Strategy
+
+Request score can be modeled as:
+
+`p(r) = w1 * urgency + w2 * waiting_time + w3 * clinical_priority`
+
+Where weights are policy-configurable. Tie-breakers can use FIFO and nearest expiry match. This design balances fairness and emergency response.
+
+[INSERT TABLE 4.1: Algorithm comparison]
+
+### 4.15 Security Architecture
+
+Security design should include:
+
+- Credential hashing with strong one-way algorithms.
+- Token/session lifetime control and secure renewal.
+- Server-side role enforcement for every sensitive endpoint.
+- Centralized error handling that avoids sensitive leak in responses.
+- Audit records for create/update/approve/issue/reverse events.
+
+### 4.16 Exception Handling and Recovery Design
+
+Failure classes:
+
+- Validation failure (client-correctable)
+- Rule violation (policy-correctable)
+- Transient infrastructure failure (retryable)
+- Persistent system failure (admin escalation)
+
+Recovery mechanisms:
+
+- Idempotent retries for safe operations
+- Transaction rollback for partial failures
+- Alerting for repeated failed actions
+
+### 4.17 UX Design for Operational Reliability
+
+UI patterns should support operational speed:
+
+- Color-coded statuses for blood unit states
+- Sticky filters for high-volume tabular workflows
+- Inline validation hints to reduce submission errors
+- Context-rich confirmations for irreversible actions
+
+### 4.18 Chapter Summary
+
+Chapter 4 converts requirements into architecture, data, algorithm, security, and UX design choices, ensuring implementation can be verified and scaled.
+
+---
+
+## CHAPTER 5 EXPANSION: IMPLEMENTATION AND RESULTS
+
+### 5.8 Technology Profile (Project-Specific)
+
+The implementation profile can be aligned with the repository structure:
+
+- **Frontend:** React-based UI with modular components and API service layer.
+- **Backend:** Service-oriented API handling auth, donor workflows, inventory, and request logic.
+- **Database:** SQL-based schema with seed scripts for sample and baseline datasets.
+- **Dev Operations:** Environment-based configuration and version-controlled migration/seed workflow.
+
+### 5.9 Backend Implementation Narrative
+
+Core backend responsibilities:
+
+- Input schema validation
+- Authentication and role checks
+- Domain service execution for donor/inventory/request modules
+- Transaction boundaries for issue operations
+- Error normalization and audit logging
+
+Implementation should follow controller-service-repository separation so business logic remains testable independent of transport details.
+
+### 5.10 Frontend Implementation Narrative
+
+Frontend should be organized around role-based feature modules:
+
+- Login and session state management
+- Dashboard cards and trend widgets
+- Donor registration and search screens
+- Request creation and status tracking interfaces
+- Inventory visualization and alerts
+
+State management strategy should minimize duplicate API calls and preserve responsiveness under moderate network latency.
+
+### 5.11 Authentication and Session Flow
+
+Typical flow:
+
+1. User submits credentials.
+2. Backend validates and returns session/token artifact.
+3. Frontend stores session safely and applies route guards.
+4. API requests include authentication context.
+5. Expired sessions trigger controlled redirect and re-login.
+
+[INSERT FIGURE 5.1: Login page snapshot]
+
+### 5.12 Dashboard and Monitoring Flow
+
+Dashboard should present:
+
+- Total available units by blood group
+- Expiring-soon inventory count
+- Pending requests by urgency
+- Recent allocation events and exceptions
+
+[INSERT FIGURE 5.2: Dashboard snapshot]
+
+### 5.13 Core Request-to-Issue Workflow
+
+[INSERT FIGURE 5.3: Core workflow output]
+
+Detailed execution:
+
+1. Request submitted with urgency metadata.
+2. System validates compatibility and available stock.
+3. Priority queue logic ranks request.
+4. Authorized staff approves and allocates units.
+5. Inventory updated and transaction logged.
+6. Receipt/report entry generated for record.
+
+### 5.14 Testing Architecture
+
+Testing should map directly to requirements:
+
+- Unit tests for rule functions (eligibility, compatibility, scoring)
+- Integration tests for API + DB transaction behavior
+- End-to-end scenarios for critical role workflows
+- Negative tests for unauthorized access and invalid transitions
+
+### 5.15 Detailed Functional Test Scenarios
+
+[INSERT TABLE 5.1: Test cases and outcomes]
+
+Recommended inclusion:
+
+- Duplicate donor prevention
+- Expired unit non-allocation
+- Critical request preemption
+- Rollback behavior on mid-transaction failure
+- Role-based access denial for restricted actions
+
+### 5.16 Performance Evaluation Plan
+
+[INSERT TABLE 5.2: Performance/accuracy metrics]
+
+Metric design should include:
+
+- P50/P95 response time
+- Throughput at target concurrency
+- Error rate by endpoint class
+- Queue wait reduction for urgent requests
+
+### 5.17 Result Interpretation
+
+The system is expected to show:
+
+- Better operational visibility
+- Lower manual reconciliation burden
+- Improved urgency handling via policy-driven prioritization
+- Reduced wastage through expiry-aware allocation
+
+Observations should discuss both gains and constraints for academic credibility.
+
+### 5.18 Threats to Validity
+
+- Synthetic test datasets may not replicate full real-world variance.
+- Performance outcomes depend on deployment hardware and tuning.
+- User adaptation curve may initially affect measured efficiency.
+
+### 5.19 Chapter Summary
+
+Chapter 5 details technical implementation, testing, and measured outcomes, linking architecture decisions to operational value.
+
+---
+
+## CHAPTER 6 EXPANSION: CONCLUSION AND FUTURE SCOPE
+
+### 6.5 Consolidated Findings
+
+The project confirms that a structured digital system can significantly improve blood-bank workflow governance. Core strengths include traceability, modularity, role control, and measurable process gains.
+
+### 6.6 Practical Deployment Recommendations
+
+- Start with one center as pilot deployment.
+- Train staff using scenario-driven hands-on sessions.
+- Use phased rollout for donor, inventory, then request modules.
+- Establish monthly data-quality and audit review cycles.
+
+### 6.7 Scalability Roadmap
+
+Phase-wise scaling:
+
+1. Single-center stabilization
+2. Multi-branch federation with synchronized policies
+3. Regional interoperability with healthcare institutions
+4. Predictive analytics and proactive donor mobilization
+
+### 6.8 Research and Innovation Opportunities
+
+- Demand forecasting using temporal and event-driven features.
+- Optimization models for equitable allocation under scarcity.
+- Explainable prioritization logic for policy transparency.
+- Privacy-preserving data sharing across institutions.
+
+### 6.9 Final Remark
+
+The system offers a practical, extensible foundation for dependable blood-bank informatics. With targeted enhancements and governance alignment, it can evolve into a robust regional healthcare support platform.
+
+---
+
+## REFERENCES (EXPANDED STARTER SET)
+
+1. World Health Organization. *Blood safety and availability*. WHO Fact Sheets.
+2. AABB. *Standards for Blood Banks and Transfusion Services*.
+3. Pressman, R. S., and Maxim, B. R. *Software Engineering: A Practitioner's Approach*.
+4. Sommerville, I. *Software Engineering*.
+5. ISO/IEC 25010. *Systems and software Quality Requirements and Evaluation*.
+6. Fielding, R. T. *Architectural Styles and the Design of Network-based Software Architectures*.
+7. Date, C. J. *An Introduction to Database Systems*.
+8. Kurose, J., and Ross, K. *Computer Networking: A Top-Down Approach*.
+9. Selected journal papers on healthcare IT workflow optimization and inventory analytics.
+10. Regional/national blood policy documents and transfusion service guidelines.
+
+---
+
+## APPENDIX A EXPANSION GUIDE: CODE NARRATIVE
+
+[INSERT CODE LISTING A.1: Core backend module]
+[INSERT CODE LISTING A.2: Core frontend module]
+
+For each listing, add:
+
+- File path and module purpose
+- Core function/class explanation
+- Input/output contract
+- Error-handling behavior
+- Security checks performed
+
+This converts code snippets into academically valuable technical documentation.
+
+---
+
+## APPENDIX B EXPANSION GUIDE: OUTPUT EVIDENCE
+
+Add at least the following screenshot evidence groups:
+
+1. Authentication screens (valid/invalid flows)
+2. Donor registration and history pages
+3. Inventory status and expiry alerts
+4. Request creation and approval stages
+5. Allocation/issue confirmation outputs
+6. Dashboard trends and report export outputs
+
+Every screenshot should have:
+
+- Figure number and caption
+- One paragraph interpretation (what the screenshot proves)
+- Any exception/edge case notes (if relevant)
+
+---
+
+## FINAL ASSEMBLY INSTRUCTIONS FOR 60-80 PAGE OUTPUT
+
+1. Paste this content into DOCX.
+2. Apply Times New Roman and heading styles exactly as specified.
+3. Insert page breaks before each front-matter section.
+4. Expand chapter text with project-specific details from your actual implementation files and screenshots.
+5. Replace all placeholder markers with real figures/tables/listings.
+6. Auto-generate TOC, List of Figures, and List of Tables.
+7. Verify final page count in 60-80 range.
