@@ -7,9 +7,10 @@ const DonationHistory = ({ user }) => {
 
   useEffect(() => {
     fetchDonations();
-  }, [user]);
+  }, [user?.email]);
 
   const fetchDonations = async () => {
+    setLoading(true);
     try {
       const response = await api.get('/inventory', {
         params: { donor_id: user?.user_id }
@@ -23,11 +24,11 @@ const DonationHistory = ({ user }) => {
   };
 
   if (loading) {
-    return <div className="bg-white shadow rounded-lg p-6">Loading...</div>;
+    return <div className="bg-white shadow rounded-xl border border-slate-100 p-6">Loading donation history...</div>;
   }
 
   return (
-    <div className="bg-white shadow rounded-lg p-6 mt-6">
+    <div className="bg-white shadow rounded-xl border border-slate-100 p-6 mt-6">
       <h2 className="text-xl font-semibold mb-4">Donation History</h2>
       {donations.length === 0 ? (
         <p className="text-gray-500">No donation history available</p>

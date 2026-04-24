@@ -1,4 +1,5 @@
 const { User } = require('../models');
+const { computeEligibility } = require('../utils/eligibility');
 
 /**
  * Get donor stats (for prioritization)
@@ -61,7 +62,7 @@ const getProfile = async (req, res) => {
  */
 const updateProfile = async (req, res) => {
   try {
-    const { name, phone, blood_group, latitude, longitude, last_donation_date } = req.body;
+    const { name, phone, blood_group, latitude, longitude, last_donation_date, date_of_birth, weight_kg } = req.body;
     
     const user = await User.findByPk(req.userId);
     if (!user) {
@@ -81,7 +82,20 @@ const updateProfile = async (req, res) => {
     if (lonVal !== undefined) {
       user.longitude = lonVal === null ? null : parseFloat(lonVal);
     }
-    if (last_donation_date) user.last_donation_date = last_donation_date;
+    if (last_donation_date !== undefined) {
+      user.last_donation_date = last_donation_date || null;
+    }
+    if (date_of_birth !== undefined) {
+      user.date_of_birth = date_of_birth === '' || date_of_birth == null ? null : date_of_birth;
+    }
+    if (weight_kg !== undefined) {
+      if (weight_kg === '' || weight_kg == null) {
+        user.weight_kg = null;
+      } else {
+        const w = parseFloat(weight_kg, 10);
+        user.weight_kg = Number.isNaN(w) ? null : w;
+      }
+    }
 
     await user.save();
 
@@ -153,11 +167,62 @@ const getAllUsers = async (req, res) => {
   }
 };
 
+/**
+ * Admin: change a user's account status (active/inactive/suspended)
+ */
+const setUserStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { account_status } = req.body;
+    const allowed = ['active', 'inactive', 'suspended'];
+    if (!allowed.includes(account_status)) {
+      return res.status(400).json({ error: `account_status must be one of ${allowed.join(', ')}` });
+    }
+
+    const user = await User.findByPk(id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (user.user_id === req.user.user_id) {
+      return res.status(400).json({ error: 'Admins cannot change their own account status' });
+    }
+
+    user.account_status = account_status;
+    await user.save();
+
+    const updated = await User.findByPk(id, { attributes: { exclude: ['password_hash'] } });
+    res.json({ success: true, message: 'User status updated', user: updated });
+  } catch (error) {
+    console.error('Set user status error:', error);
+    res.status(500).json({ error: 'Failed to update user status', message: error.message });
+  }
+};
+
+const getMyEligibility = async (req, res) => {
+  try {
+    const user = await User.findByPk(req.userId, {
+      attributes: { exclude: ['password_hash'] }
+    });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const relaxed = computeEligibility(user, { strict: false });
+    const strict = computeEligibility(user, { strict: true });
+    res.json({ success: true, eligibility: { relaxed, strict } });
+  } catch (error) {
+    console.error('getMyEligibility', error);
+    res.status(500).json({ error: 'Failed to compute eligibility', message: error.message });
+  }
+};
+
 module.exports = {
   getProfile,
   updateProfile,
   getUserById,
   getAllUsers,
-  getDonorStats
+  getDonorStats,
+  getMyEligibility,
+  setUserStatus
 };
 

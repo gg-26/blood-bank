@@ -49,6 +49,18 @@ const User = sequelize.define('User', {
     allowNull: false,
     defaultValue: 0
   },
+  date_of_birth: {
+    type: DataTypes.DATEONLY,
+    allowNull: true
+  },
+  weight_kg: {
+    type: DataTypes.DECIMAL(5, 2),
+    allowNull: true
+  },
+  network_id: {
+    type: DataTypes.UUID,
+    allowNull: true
+  },
   account_status: {
     type: DataTypes.ENUM('active', 'inactive'),
     defaultValue: 'active'

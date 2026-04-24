@@ -1,22 +1,39 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import Login from './pages/Login';
-import DonorDashboard from './pages/DonorDashboard';
-import HospitalDashboard from './pages/HospitalDashboard';
-import AdminDashboard from './pages/AdminDashboard';
+
+const Login = lazy(() => import('./pages/Login'));
+const DonorDashboard = lazy(() => import('./pages/DonorDashboard'));
+const HospitalDashboard = lazy(() => import('./pages/HospitalDashboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600">
+    Loading page...
+  </div>
+);
 
 function App() {
   return (
     <AuthProvider>
       <Router>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <Login />
+              </Suspense>
+            }
+          />
           <Route
             path="/"
             element={
               <ProtectedRoute>
-                <DashboardRouter />
+                <Suspense fallback={<PageLoader />}>
+                  <DashboardRouter />
+                </Suspense>
               </ProtectedRoute>
             }
           />

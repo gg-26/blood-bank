@@ -35,6 +35,10 @@ const Hospital = sequelize.define('Hospital', {
     type: DataTypes.INTEGER,
     allowNull: true,
     defaultValue: 0
+  },
+  network_id: {
+    type: DataTypes.UUID,
+    allowNull: true
   }
 }, {
   tableName: 'hospitals',

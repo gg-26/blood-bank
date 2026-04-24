@@ -84,6 +84,10 @@ const getMatchingSuggestions = async (req, res) => {
       return res.status(404).json({ error: 'Request not found' });
     }
 
+    if (req.user.role === 'hospital' && request.hospital_id !== req.user.user_id) {
+      return res.status(403).json({ error: 'Access denied to this request' });
+    }
+
     if (!request.hospital.latitude || !request.hospital.longitude) {
       return res.status(400).json({ error: 'Hospital location not set' });
     }

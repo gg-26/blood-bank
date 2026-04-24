@@ -10,7 +10,7 @@ const InventoryOverview = ({ inventory, onRefresh }) => {
     collection_date: defaultDate,
     expiration_date: '',
     storage_location_id: '',
-    donor_id: '',
+    donor_email: '',
     units: 1
   });
 
@@ -27,58 +27,78 @@ const InventoryOverview = ({ inventory, onRefresh }) => {
     units: count
   }));
 
+  const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
   const handleAddUnit = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
     try {
       // Build payload without empty strings to avoid UUID/date validation errors
-    const payload = {
-      blood_type: formData.blood_type,
-      collection_date: formData.collection_date,
-      expiration_date: formData.expiration_date || undefined,
-      storage_location_id: formData.storage_location_id || undefined,
-      donor_id: formData.donor_id || undefined,
-      units: formData.units
-    };
+      const payload = {
+        blood_type: formData.blood_type,
+        collection_date: formData.collection_date,
+        expiration_date: formData.expiration_date || undefined,
+        storage_location_id: formData.storage_location_id || undefined,
+        donor_email: formData.donor_email?.trim() || undefined,
+        units: formData.units
+      };
 
-      await api.post('/inventory', payload);
+      const response = await api.post('/inventory', payload);
       setShowAddForm(false);
       setFormData({
         blood_type: '',
         collection_date: defaultDate,
         expiration_date: '',
         storage_location_id: '',
-        donor_id: '',
+        donor_email: '',
         units: 1
       });
+      setSuccessMessage(response.data?.message || `${formData.units} blood unit(s) added successfully!`);
+      setTimeout(() => setSuccessMessage(''), 3000);
       onRefresh();
     } catch (error) {
       console.error('Failed to add unit:', error?.response?.data || error);
-      alert(error?.response?.data?.error || 'Failed to add blood unit');
+      setErrorMessage(error?.response?.data?.error || error?.response?.data?.message || 'Failed to add blood unit');
+      setTimeout(() => setErrorMessage(''), 5000);
     }
   };
 
   return (
-    <div className="bg-white shadow rounded-lg p-6 mb-6">
+    <div className="bg-white shadow rounded-xl border border-slate-100 p-6 mb-6">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold">Inventory Overview</h2>
         <button
           onClick={() => setShowAddForm(!showAddForm)}
-          className="px-4 py-2 bg-primary-600 text-white rounded hover:bg-primary-700"
+          className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
         >
           {showAddForm ? 'Cancel' : 'Add Blood Unit'}
         </button>
       </div>
 
+      {successMessage && (
+        <div className="mb-4 p-3 bg-green-100 border border-green-300 text-green-700 rounded-lg">
+          {successMessage}
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="mb-4 p-3 bg-red-100 border border-red-300 text-red-700 rounded-lg">
+          {errorMessage}
+        </div>
+      )}
+
       {showAddForm && (
-        <form onSubmit={handleAddUnit} className="mb-6 p-4 bg-gray-50 rounded">
-          <div className="grid grid-cols-3 gap-4">
+        <form onSubmit={handleAddUnit} className="mb-6 p-4 bg-gray-50 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700">Blood Type</label>
               <select
                 required
                 value={formData.blood_type}
                 onChange={(e) => setFormData({ ...formData, blood_type: e.target.value })}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+                className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
               >
                 <option value="">Select</option>
                 <option value="A+">A+</option>
@@ -98,7 +118,7 @@ const InventoryOverview = ({ inventory, onRefresh }) => {
                 required
                 value={formData.collection_date}
                 onChange={(e) => setFormData({ ...formData, collection_date: e.target.value })}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+                className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
               />
             </div>
             <div>
@@ -109,23 +129,23 @@ const InventoryOverview = ({ inventory, onRefresh }) => {
                 required
                 value={formData.units}
                 onChange={(e) => setFormData({ ...formData, units: parseInt(e.target.value, 10) || 1 })}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+                className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Donor User ID (optional)</label>
+              <label className="block text-sm font-medium text-gray-700">Donor email (optional)</label>
               <input
-                type="text"
-                value={formData.donor_id}
-                onChange={(e) => setFormData({ ...formData, donor_id: e.target.value })}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
-                placeholder="UUID of donor"
+                type="email"
+                value={formData.donor_email}
+                onChange={(e) => setFormData({ ...formData, donor_email: e.target.value })}
+                className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
+                placeholder="e.g. rajesh@example.in — unique account id"
               />
             </div>
             <div className="flex items-end">
               <button
                 type="submit"
-                className="px-4 py-2 bg-primary-600 text-white rounded hover:bg-primary-700"
+                className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
               >
                 Add Unit
               </button>
@@ -147,7 +167,7 @@ const InventoryOverview = ({ inventory, onRefresh }) => {
         </ResponsiveContainer>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {Object.entries(stockByType).map(([blood_type, count]) => (
           <div key={blood_type} className="text-center p-4 bg-gray-50 rounded">
             <p className="text-2xl font-bold text-primary-600">{count}</p>

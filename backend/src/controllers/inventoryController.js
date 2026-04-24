@@ -1,4 +1,4 @@
-const { BloodInventory, Hospital } = require('../models');
+const { BloodInventory, Hospital, User } = require('../models');
 const { Op } = require('sequelize');
 
 /**
@@ -6,11 +6,30 @@ const { Op } = require('sequelize');
  */
 const getInventory = async (req, res) => {
   try {
-    const { hospital_id, blood_type, status } = req.query;
+    const { hospital_id, blood_type, status, donor_id, mine_only } = req.query;
     const where = {};
 
-    // Filter by hospital_id if provided
-    if (hospital_id) {
+    // Donor: only their own donations
+    if (req.user?.role === 'donor') {
+      where.donor_id = req.user.user_id;
+    } else if (donor_id) {
+      where.donor_id = donor_id;
+    }
+
+    // Hospital users: default to their own storage sites unless they pass hospital_id explicitly
+    if (req.user?.role === 'hospital' && !hospital_id) {
+      const mineIds = await getStorageLocationIdsForHospitalUser(req.user.user_id, { fallbackAll: false });
+      if (mineIds.length === 0) {
+        return res.json({ success: true, count: 0, inventory: [] });
+      }
+      where.storage_location_id = { [Op.in]: mineIds };
+    } else if (hospital_id) {
+      if (req.user?.role === 'hospital' && String(hospital_id) !== String(req.user.user_id)) {
+        const mineIds = await getStorageLocationIdsForHospitalUser(req.user.user_id, { fallbackAll: false });
+        if (!mineIds.map(String).includes(String(hospital_id))) {
+          return res.status(403).json({ error: 'Access denied to this storage site' });
+        }
+      }
       where.storage_location_id = hospital_id;
     }
 
@@ -20,25 +39,13 @@ const getInventory = async (req, res) => {
     const inventory = await BloodInventory.findAll({
       where,
       include: [
-        {
-          model: Hospital,
-          as: 'hospital',
-          attributes: ['hospital_name', 'address']
-        },
-        {
-          model: require('../models').User,
-          as: 'donor',
-          attributes: ['name', 'blood_group']
-        }
+        { model: Hospital, as: 'hospital', attributes: ['hospital_name', 'address'] },
+        { model: User, as: 'donor', attributes: ['name', 'blood_group', 'email'] }
       ],
       order: [['created_at', 'DESC']]
     });
 
-    res.json({
-      success: true,
-      count: inventory.length,
-      inventory
-    });
+    res.json({ success: true, count: inventory.length, inventory });
   } catch (error) {
     console.error('Get inventory error:', error);
     res.status(500).json({ error: 'Failed to fetch inventory', message: error.message });
@@ -46,11 +53,51 @@ const getInventory = async (req, res) => {
 };
 
 /**
+ * Resolve the list of hospitals (blood-storage sites) a hospital user can manage.
+ * If the user has network_id, returns all sites in the network.
+ * Otherwise tries to find a site with the same name as the user; returns [] if not found
+ * unless { fallbackAll: true } is passed (used only where previously permissive).
+ */
+async function getStorageLocationIdsForHospitalUser(hospitalUserId, opts = {}) {
+  const { fallbackAll = false } = opts;
+  const u = await User.findByPk(hospitalUserId, { attributes: ['network_id', 'name', 'user_id'] });
+  if (!u) return [];
+  if (u.network_id) {
+    const sites = await Hospital.findAll({ where: { network_id: u.network_id }, attributes: ['hospital_id'] });
+    if (sites.length > 0) return sites.map((s) => s.hospital_id);
+  }
+  if (u.name) {
+    const site = await Hospital.findOne({ where: { hospital_name: u.name }, attributes: ['hospital_id'] });
+    if (site) return [site.hospital_id];
+  }
+  if (fallbackAll) {
+    const all = await Hospital.findAll({ attributes: ['hospital_id'] });
+    return all.map((s) => s.hospital_id);
+  }
+  return [];
+}
+
+/**
  * Add blood unit to inventory
  */
 const addBloodUnit = async (req, res) => {
   try {
-    const { blood_type, collection_date, expiration_date, storage_location_id, donor_id, units = 1 } = req.body;
+    const { blood_type, collection_date, expiration_date, storage_location_id, donor_id, donor_email, units = 1 } =
+      req.body;
+
+    let resolvedDonorId = null;
+    const emailVal = (donor_email || (typeof donor_id === 'string' && donor_id.includes('@') ? donor_id : '') || '')
+      .trim()
+      .toLowerCase();
+    if (emailVal) {
+      const donor = await User.findOne({ where: { email: emailVal, role: 'donor' } });
+      if (!donor) {
+        return res.status(400).json({ error: 'No active donor found with that email' });
+      }
+      resolvedDonorId = donor.user_id;
+    } else if (donor_id) {
+      resolvedDonorId = donor_id;
+    }
 
     // Resolve storage location.
     // For the classroom demo, if no storage_location_id is provided,
@@ -96,7 +143,7 @@ const addBloodUnit = async (req, res) => {
         collection_date: collectionDateValue,
         expiration_date: expirationDateValue,
         storage_location_id: storageLocationId,
-        donor_id,
+        donor_id: resolvedDonorId,
         status: 'available'
       });
 
@@ -137,8 +184,12 @@ const updateBloodUnit = async (req, res) => {
       return res.status(404).json({ error: 'Blood unit not found' });
     }
 
-    // Check permissions for hospital users (if hospital_id filtering is needed)
-    // This can be enhanced based on your business logic
+    if (req.user?.role === 'hospital') {
+      const mineIds = (await getStorageLocationIdsForHospitalUser(req.user.user_id, { fallbackAll: false })).map(String);
+      if (!mineIds.includes(String(unit.storage_location_id))) {
+        return res.status(403).json({ error: 'You can only modify units stored at your site(s)' });
+      }
+    }
 
     unit.status = status;
     await unit.save();
@@ -196,12 +247,19 @@ const getExpiringUnits = async (req, res) => {
 const getLowStock = async (req, res) => {
   try {
     const { threshold = 10 } = req.query; // Default threshold: 10 units
+    const where = { status: 'available' };
+
+    if (req.user?.role === 'hospital') {
+      const mineIds = await getStorageLocationIdsForHospitalUser(req.user.user_id, { fallbackAll: false });
+      if (mineIds.length === 0) {
+        return res.json({ success: true, count: 0, low_stock: [] });
+      }
+      where.storage_location_id = { [Op.in]: mineIds };
+    }
 
     // Group by blood type and hospital
     const inventory = await BloodInventory.findAll({
-      where: {
-        status: 'available'
-      },
+      where,
       include: [
         {
           model: Hospital,
@@ -253,6 +311,7 @@ module.exports = {
   addBloodUnit,
   updateBloodUnit,
   getExpiringUnits,
-  getLowStock
+  getLowStock,
+  getStorageLocationIdsForHospitalUser
 };
 
