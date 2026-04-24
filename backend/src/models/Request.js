@@ -38,9 +38,23 @@ const Request = sequelize.define('Request', {
     type: DataTypes.ENUM('low', 'medium', 'high', 'critical'),
     defaultValue: 'medium'
   },
+  units_fulfilled: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0,
+    validate: { min: 0 }
+  },
   status: {
-    type: DataTypes.ENUM('pending', 'fulfilled', 'cancelled'),
+    type: DataTypes.ENUM('pending', 'partial', 'fulfilled', 'cancelled'),
     defaultValue: 'pending'
+  },
+  fulfilled_by_user_id: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'users',
+      key: 'user_id'
+    }
   },
   fulfilled_at: {
     type: DataTypes.DATE,

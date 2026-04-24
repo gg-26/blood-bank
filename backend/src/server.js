@@ -11,6 +11,9 @@ const userRoutes = require('./routes/userRoutes');
 const inventoryRoutes = require('./routes/inventoryRoutes');
 const requestRoutes = require('./routes/requestRoutes');
 const matchingRoutes = require('./routes/matchingRoutes');
+const networkRoutes = require('./routes/networkRoutes');
+const campRoutes = require('./routes/campRoutes');
+const appointmentRoutes = require('./routes/appointmentRoutes');
 
 require('./models');
 
@@ -38,6 +41,9 @@ app.use('/api/users', userRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/matching', matchingRoutes);
+app.use('/api/networks', networkRoutes);
+app.use('/api/camps', campRoutes);
+app.use('/api/appointments', appointmentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });

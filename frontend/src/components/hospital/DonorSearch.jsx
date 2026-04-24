@@ -11,16 +11,21 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png'
 });
 
-const DonorSearch = () => {
+const DonorSearch = ({ user }) => {
   const [searchParams, setSearchParams] = useState({
     bloodType: '',
     radius: 10,
-    hospitalLat: '',
-    hospitalLon: ''
+    hospitalLat: user?.latitude || '',
+    hospitalLon: user?.longitude || ''
   });
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [mapCenter, setMapCenter] = useState([20.5937, 78.9629]); // Default: India
+  const [error, setError] = useState('');
+  const [mapCenter, setMapCenter] = useState(
+    user?.latitude && user?.longitude 
+      ? [parseFloat(user.latitude), parseFloat(user.longitude)]
+      : [20.5937, 78.9629]
+  );
 
   const hospitalPosition = useMemo(() => {
     if (!searchParams.hospitalLat || !searchParams.hospitalLon) return null;
@@ -35,8 +40,9 @@ const DonorSearch = () => {
 
   const handleSearch = async (e) => {
     e.preventDefault();
+    setError('');
     if (!searchParams.hospitalLat || !searchParams.hospitalLon || !searchParams.bloodType) {
-      alert('Please fill all search parameters');
+      setError('Please fill in all search parameters.');
       return;
     }
 
@@ -51,7 +57,7 @@ const DonorSearch = () => {
       setDonors(response.data.donors || []);
     } catch (error) {
       console.error('Failed to search donors:', error);
-      alert('Failed to search donors');
+      setError(error?.response?.data?.error || 'Failed to search donors.');
     } finally {
       setLoading(false);
     }
@@ -79,17 +85,22 @@ const DonorSearch = () => {
   };
 
   return (
-    <div className="bg-white shadow rounded-lg p-6">
+    <div className="bg-white shadow rounded-xl border border-slate-100 p-6">
       <h2 className="text-xl font-semibold mb-4">Search Donors</h2>
+      {error && (
+        <div className="mb-3 p-2 bg-red-100 border border-red-200 text-red-800 rounded-lg text-sm">
+          {error}
+        </div>
+      )}
       <form onSubmit={handleSearch} className="mb-6">
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700">Blood Type</label>
             <select
               required
               value={searchParams.bloodType}
               onChange={(e) => setSearchParams({ ...searchParams, bloodType: e.target.value })}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+              className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
             >
               <option value="">Select</option>
               <option value="A+">A+</option>
@@ -110,7 +121,7 @@ const DonorSearch = () => {
               required
               value={searchParams.hospitalLat}
               onChange={(e) => setSearchParams({ ...searchParams, hospitalLat: e.target.value })}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+              className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
               placeholder="28.6139"
             />
           </div>
@@ -122,7 +133,7 @@ const DonorSearch = () => {
               required
               value={searchParams.hospitalLon}
               onChange={(e) => setSearchParams({ ...searchParams, hospitalLon: e.target.value })}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+              className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
               placeholder="77.2090"
             />
           </div>
@@ -133,14 +144,14 @@ const DonorSearch = () => {
               min="1"
               value={searchParams.radius}
               onChange={(e) => setSearchParams({ ...searchParams, radius: e.target.value })}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+              className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm"
             />
           </div>
-          <div className="col-span-4">
+          <div className="md:col-span-2 xl:col-span-4">
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-primary-600 text-white rounded hover:bg-primary-700 disabled:opacity-50"
+              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
             >
               {loading ? 'Searching...' : 'Search Donors'}
             </button>
@@ -149,7 +160,7 @@ const DonorSearch = () => {
       </form>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="h-96 rounded-lg overflow-hidden border">
+        <div className="h-96 rounded-xl overflow-hidden border border-slate-200">
           <MapContainer center={mapCenter} zoom={10} style={{ height: '100%', width: '100%' }}>
             <TileLayer
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -159,7 +170,7 @@ const DonorSearch = () => {
             {donors.map((donor) =>
               donor.latitude && donor.longitude ? (
                 <Marker
-                  key={donor.user_id}
+                  key={donor.email}
                   position={[parseFloat(donor.latitude), parseFloat(donor.longitude)]}
                 >
                   <Popup>
@@ -177,7 +188,7 @@ const DonorSearch = () => {
 
         <div className="overflow-x-auto">
           {donors.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-gray-500 border rounded-md p-4">
+            <div className="h-full flex items-center justify-center text-sm text-gray-500 border border-slate-200 rounded-xl p-4">
               No donors available in the selected vicinity. Try expanding the radius or checking another location.
             </div>
           ) : (
@@ -192,7 +203,7 @@ const DonorSearch = () => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {donors.map((donor) => (
-                  <tr key={donor.user_id}>
+                  <tr key={donor.email}>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{donor.name}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{donor.blood_group}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{donor.distance}</td>

@@ -1,5 +1,6 @@
-const { Request, User, Hospital } = require('../models');
+const { Request, User, Hospital, BloodInventory } = require('../models');
 const { Op } = require('sequelize');
+const { getStorageLocationIdsForHospitalUser } = require('./inventoryController');
 
 const URGENCY_WEIGHT = {
   low: 1,
@@ -25,27 +26,24 @@ const computePriorityScore = (request) => {
     ? 0.4 * Math.max(0, (90 - (now - lastDonation) / (1000 * 60 * 60 * 24))) / 90
     : 0;
 
-  // Slightly reward earlier-created requests while letting donation history lift priority
   const freshnessBoost = Math.max(0, (72 - hoursOld)) / 72;
 
   return Number((urgencyScore + donationBoost + recencyBoost + freshnessBoost).toFixed(3));
 };
 
-/**
- * Create a blood request
- */
 const createRequest = async (req, res) => {
   try {
     const { blood_type_needed, units_required, urgency_level } = req.body;
 
     const hospitalId = req.user.role === 'hospital'
       ? req.user.user_id
-      : req.body.hospital_id || req.user.user_id; // fallback for donor/self-request
+      : req.body.hospital_id || req.user.user_id;
 
     const request = await Request.create({
       hospital_id: hospitalId,
       blood_type_needed,
       units_required,
+      units_fulfilled: 0,
       urgency_level: urgency_level || 'medium',
       status: 'pending',
       requester_id: req.user.role === 'donor' ? req.user.user_id : (req.body.requester_id || null)
@@ -53,11 +51,7 @@ const createRequest = async (req, res) => {
 
     const requestWithDetails = await Request.findByPk(request.request_id, {
       include: [
-        {
-          model: User,
-          as: 'hospital',
-          attributes: ['name', 'email', 'phone']
-        },
+        { model: User, as: 'hospital', attributes: ['name', 'email', 'phone'] },
         {
           model: User,
           as: 'requester',
@@ -77,44 +71,55 @@ const createRequest = async (req, res) => {
   }
 };
 
-/**
- * Get all requests (filtered by role)
- */
 const getRequests = async (req, res) => {
   try {
-    const { status, urgency_level, blood_type_needed } = req.query;
+    const { status, urgency_level, blood_type_needed, open, mine, all } = req.query;
     const where = {};
 
-    // Donors see only their own; hospitals and admins see all (so hospitals can view donor-originated requests)
     if (req.user.role === 'donor') {
-      where.requester_id = req.user.user_id;
+      if (mine === '1' || mine === 'true') {
+        where.requester_id = req.user.user_id;
+      } else {
+        if (!status) {
+          where.status = { [Op.in]: ['pending', 'partial'] };
+        }
+      }
+    } else if (req.user.role === 'hospital') {
+      if (all !== '1' && all !== 'true') {
+        where.hospital_id = req.user.user_id;
+      }
     }
 
-    if (status) where.status = status;
+    if (status) {
+      const parts = String(status)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      where.status = parts.length > 1 ? { [Op.in]: parts } : status;
+    }
+
     if (urgency_level) where.urgency_level = urgency_level;
     if (blood_type_needed) where.blood_type_needed = blood_type_needed;
 
     const requests = await Request.findAll({
       where,
       include: [
-        {
-          model: User,
-          as: 'hospital',
-          attributes: ['name', 'email', 'phone', 'latitude', 'longitude']
-        },
+        { model: User, as: 'hospital', attributes: ['name', 'email', 'phone', 'latitude', 'longitude'] },
         {
           model: User,
           as: 'requester',
           attributes: ['name', 'email', 'blood_group', 'donation_count', 'last_donation_date']
-        }
+        },
+        { model: User, as: 'fulfilled_by', attributes: ['name', 'user_id', 'email'] }
       ],
       order: [['created_at', 'DESC']]
     });
 
     const requestsWithPriority = requests
-      .map(reqItem => {
-        const priority_score = computePriorityScore(reqItem);
-        return { ...reqItem.toJSON(), priority_score };
+      .map((reqItem) => {
+        const j = reqItem.toJSON();
+        j.units_remaining = Math.max(0, (j.units_required || 0) - (j.units_fulfilled || 0));
+        return { ...j, priority_score: computePriorityScore(reqItem) };
       })
       .sort((a, b) => b.priority_score - a.priority_score);
 
@@ -129,25 +134,19 @@ const getRequests = async (req, res) => {
   }
 };
 
-/**
- * Get request by ID
- */
 const getRequestById = async (req, res) => {
   try {
     const { id } = req.params;
 
     const request = await Request.findByPk(id, {
       include: [
-        {
-          model: User,
-          as: 'hospital',
-          attributes: ['name', 'email', 'phone', 'latitude', 'longitude']
-        },
+        { model: User, as: 'hospital', attributes: ['name', 'email', 'phone', 'latitude', 'longitude'] },
         {
           model: User,
           as: 'requester',
           attributes: ['name', 'email', 'blood_group', 'donation_count', 'last_donation_date']
-        }
+        },
+        { model: User, as: 'fulfilled_by', attributes: ['name', 'user_id', 'email'] }
       ]
     });
 
@@ -155,18 +154,23 @@ const getRequestById = async (req, res) => {
       return res.status(404).json({ error: 'Request not found' });
     }
 
-    // Check permissions
     if (req.user.role === 'hospital' && request.hospital_id !== req.user.user_id) {
       return res.status(403).json({ error: 'Access denied' });
     }
-    if (req.user.role === 'donor' && request.requester_id !== req.user.user_id) {
-      return res.status(403).json({ error: 'Access denied' });
+    if (req.user.role === 'donor') {
+      const open = ['pending', 'partial'].includes(request.status);
+      const own = request.requester_id === req.user.user_id;
+      if (!open && !own) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
     }
 
+    const j = request.toJSON();
+    j.units_remaining = Math.max(0, (j.units_required || 0) - (j.units_fulfilled || 0));
     res.json({
       success: true,
       request: {
-        ...request.toJSON(),
+        ...j,
         priority_score: computePriorityScore(request)
       }
     });
@@ -176,9 +180,6 @@ const getRequestById = async (req, res) => {
   }
 };
 
-/**
- * Update request status
- */
 const updateRequest = async (req, res) => {
   try {
     const { id } = req.params;
@@ -189,17 +190,34 @@ const updateRequest = async (req, res) => {
       return res.status(404).json({ error: 'Request not found' });
     }
 
-    // Check permissions
     if (req.user.role === 'hospital' && request.hospital_id !== req.user.user_id) {
       return res.status(403).json({ error: 'Access denied' });
     }
-    if (req.user.role === 'donor' && request.requester_id !== req.user.user_id) {
-      return res.status(403).json({ error: 'Access denied' });
+    if (req.user.role === 'donor') {
+      if (request.requester_id !== req.user.user_id) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const donorAllowed = ['cancelled'];
+      if (!donorAllowed.includes(status)) {
+        return res
+          .status(403)
+          .json({ error: 'Donors can only cancel their own requests; only the hospital can mark them fulfilled' });
+      }
+    }
+
+    if (status === 'fulfilled' && req.user.role !== 'hospital' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only the hospital or admin can mark a request as fulfilled' });
     }
 
     request.status = status;
     if (status === 'fulfilled') {
       request.fulfilled_at = new Date();
+      if (request.units_fulfilled < request.units_required) {
+        request.units_fulfilled = request.units_required;
+      }
+      if (!request.fulfilled_by_user_id) {
+        request.fulfilled_by_user_id = req.user.user_id;
+      }
     }
     await request.save();
 
@@ -214,54 +232,93 @@ const updateRequest = async (req, res) => {
   }
 };
 
-/**
- * Fulfill a request
- */
 const fulfillRequest = async (req, res) => {
   try {
     const { id } = req.params;
-    const { unit_ids } = req.body; // Array of blood unit IDs to use
+    const { unit_ids } = req.body;
+
+    if (req.user.role !== 'hospital' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied' });
+    }
 
     const request = await Request.findByPk(id);
     if (!request) {
       return res.status(404).json({ error: 'Request not found' });
     }
-
-    if (request.status === 'fulfilled') {
-      return res.status(400).json({ error: 'Request already fulfilled' });
+    if (req.user.role === 'hospital' && request.hospital_id !== req.user.user_id) {
+      return res.status(403).json({ error: 'Only the listed hospital can fulfill this request' });
     }
 
-    // For demo purposes, allow fulfilling without specifying blood units.
-    // If no unit_ids are provided, simply mark the request as fulfilled.
-    if (Array.isArray(unit_ids) && unit_ids.length > 0) {
-      // Verify units exist and are available
-      const { BloodInventory } = require('../models');
-      const units = await BloodInventory.findAll({
-        where: {
-          unit_id: { [Op.in]: unit_ids },
-          status: 'available',
-          blood_type: request.blood_type_needed
-        }
+    const remaining = (request.units_required || 0) - (request.units_fulfilled || 0);
+    if (request.status === 'fulfilled' || remaining <= 0) {
+      return res.status(400).json({ error: 'Request already complete' });
+    }
+    if (!['pending', 'partial'].includes(request.status)) {
+      return res.status(400).json({ error: 'Request is not open for fulfillment' });
+    }
+
+    const ids = Array.isArray(unit_ids) ? unit_ids : [];
+
+    if (ids.length === 0) {
+      request.units_fulfilled = request.units_required;
+      request.status = 'fulfilled';
+      request.fulfilled_at = new Date();
+      request.fulfilled_by_user_id = req.user.user_id;
+      await request.save();
+      return res.json({
+        success: true,
+        message: 'Request marked fulfilled (no inventory units were deducted)',
+        request
       });
-
-      // In a real system we would enforce units.length >= units_required,
-      // but for a classroom demo we just update whatever units are passed.
-      if (units.length > 0) {
-        await BloodInventory.update(
-          { status: 'used' },
-          { where: { unit_id: { [Op.in]: unit_ids } } }
-        );
-      }
     }
 
-    // Update request status
-    request.status = 'fulfilled';
-    request.fulfilled_at = new Date();
+    const units = await BloodInventory.findAll({
+      where: {
+        unit_id: { [Op.in]: ids },
+        status: 'available',
+        blood_type: request.blood_type_needed
+      }
+    });
+
+    if (units.length !== ids.length) {
+      return res.status(400).json({ error: 'One or more units are missing, wrong type, or not available' });
+    }
+
+    const allowedStorages = await getStorageLocationIdsForHospitalUser(req.user.user_id);
+    const canUse = (loc) => allowedStorages.some((a) => String(a) === String(loc));
+    if (units.some((u) => !canUse(u.storage_location_id))) {
+      return res.status(403).json({
+        error: 'All units must come from a storage site in your hospital network (or the demo pool)'
+      });
+    }
+
+    if (units.length > remaining) {
+      return res
+        .status(400)
+        .json({ error: `This request only needs ${remaining} more unit(s). You provided ${units.length}.` });
+    }
+
+    await BloodInventory.update(
+      { status: 'used' },
+      { where: { unit_id: { [Op.in]: ids } } }
+    );
+
+    const newDone = (request.units_fulfilled || 0) + units.length;
+    request.units_fulfilled = newDone;
+    if (newDone >= request.units_required) {
+      request.status = 'fulfilled';
+      request.fulfilled_at = new Date();
+    } else {
+      request.status = 'partial';
+    }
+    request.fulfilled_by_user_id = req.user.user_id;
     await request.save();
 
     res.json({
       success: true,
-      message: 'Request fulfilled successfully',
+      message: newDone >= request.units_required
+        ? 'Request fully fulfilled'
+        : 'Partially fulfilled: request remains open for remaining units',
       request
     });
   } catch (error) {
@@ -276,6 +333,5 @@ module.exports = {
   getRequestById,
   updateRequest,
   fulfillRequest,
-  computePriorityScore // exported for tests
+  computePriorityScore
 };
-
